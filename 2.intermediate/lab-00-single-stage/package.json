@@ -1,0 +1,8 @@
+{
+  "name": "workshop-site-builder",
+  "version": "1.0.0",
+  "description": "Static site generator for Docker multi-stage build lab",
+  "scripts": {
+    "build": "node build.js"
+  }
+}

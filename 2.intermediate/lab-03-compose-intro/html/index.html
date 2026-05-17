@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docker Compose Lab</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a; color: #e2e8f0;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: #1e293b; border-radius: 20px; padding: 3rem;
+      max-width: 640px; width: 90%; text-align: center;
+      border: 1px solid #334155;
+    }
+    .logo { font-size: 3.5rem; margin-bottom: 1rem; }
+    h1 { font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .subtitle { color: #94a3b8; margin-bottom: 2.5rem; }
+    .services {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1rem; margin-bottom: 2rem;
+    }
+    .service {
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 12px; padding: 1.25rem;
+      text-align: left;
+    }
+    .service-name {
+      font-weight: 700; font-size: 0.9rem; margin-bottom: 0.5rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+    .service-detail { color: #64748b; font-size: 0.78rem; line-height: 1.6; }
+    .cmd-box {
+      background: #0f172a; border: 1px solid #475569;
+      border-radius: 10px; padding: 1rem;
+      text-align: left; font-family: monospace;
+      font-size: 0.8rem; line-height: 2; color: #7dd3fc;
+      margin-bottom: 1rem;
+    }
+    .cmd-box .comment { color: #475569; }
+    .footer { color: #475569; font-size: 0.75rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">🐙</div>
+    <h1>Docker Compose Running</h1>
+    <p class="subtitle">Two containers, one network, one command.</p>
+
+    <div class="services">
+      <div class="service">
+        <div class="service-name"><span class="dot"></span> web</div>
+        <div class="service-detail">
+          Image: nginx:alpine<br/>
+          Port: 8080 → 80<br/>
+          Role: Serve static HTML<br/>
+          Volume: ./html mounted
+        </div>
+      </div>
+      <div class="service">
+        <div class="service-name"><span class="dot"></span> cache</div>
+        <div class="service-detail">
+          Image: redis:7-alpine<br/>
+          Port: 6379 → 6379<br/>
+          Role: In-memory cache<br/>
+          Volume: redis-data persisted
+        </div>
+      </div>
+    </div>
+
+    <div class="cmd-box">
+      <span class="comment"># From inside 'web', reach 'cache' by service name:</span><br/>
+      redis-cli -h cache -p 6379 ping<br/>
+      <span class="comment"># Returns: PONG  (service discovery via Docker DNS)</span>
+    </div>
+
+    <p class="footer">
+      Both containers share the <strong>workshop_network</strong>.<br/>
+      Docker's built-in DNS resolves service names to container IPs.
+    </p>
+  </div>
+</body>
+</html>

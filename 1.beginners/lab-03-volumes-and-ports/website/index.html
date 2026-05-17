@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Edit Demo 🔄</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 20px;
+      padding: 3rem;
+      max-width: 580px;
+      width: 90%;
+      text-align: center;
+      border: 1px solid #334155;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+    }
+    .icon { font-size: 4rem; margin-bottom: 1rem; }
+    h1 { font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .subtitle { color: #94a3b8; margin-bottom: 2rem; }
+
+    .tip {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-left: 4px solid #f59e0b;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: left;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+    .tip strong { color: #fbbf24; }
+    code {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 0.1rem 0.4rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #7dd3fc;
+    }
+    .badge {
+      display: inline-block;
+      background: #d97706;
+      color: white;
+      border-radius: 999px;
+      padding: 0.3rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-top: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🔄</div>
+    <h1>Try Editing Me!</h1>
+    <p class="subtitle">This file is mounted from your host machine via a Docker volume.</p>
+
+    <div class="tip">
+      <strong>Try this:</strong> Open <code>website/index.html</code> in your editor,
+      change the heading above to something else, save, and refresh this page.
+      No rebuild needed!
+    </div>
+
+    <div class="tip">
+      <strong>How it works:</strong> The <code>-v $(pwd)/website:/usr/share/nginx/html</code>
+      flag tells Docker to mount the <code>website/</code> folder from your machine
+      directly into the container's web root. Changes are reflected instantly.
+    </div>
+
+    <div class="tip">
+      <strong>Port mapping:</strong> You accessed this via <code>localhost:8080</code>.
+      Docker forwarded that to port <code>80</code> inside the container
+      using the <code>-p 8080:80</code> flag.
+    </div>
+
+    <span class="badge">Lab 03 — Volumes & Ports</span>
+  </div>
+</body>
+</html>

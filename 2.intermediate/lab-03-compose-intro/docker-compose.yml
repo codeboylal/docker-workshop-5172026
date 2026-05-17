@@ -1,0 +1,82 @@
+# docker-compose.yml
+# Docker Compose lets you define and run multi-container apps in one file.
+# Run with: docker compose up -d
+# Stop with: docker compose down
+
+# 'services' defines each container that will run
+services:
+
+  # ── Service 1: Web Server ──────────────────────────────────────────────────
+  web:
+    # Use the official nginx image (no build needed — pulled from Docker Hub)
+    image: nginx:alpine
+
+    # Name this container explicitly (otherwise Compose generates one)
+    container_name: compose_web
+
+    # 'ports' maps host ports to container ports
+    # Format: "hostPort:containerPort"
+    ports:
+      - "8080:80"
+
+    # 'volumes' mounts host paths or named volumes into the container
+    # Format: "hostPath:containerPath" or "volumeName:containerPath"
+    # :ro = read-only (container cannot write to it)
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+
+    # 'networks' connects this service to named networks
+    # Containers on the same network can reach each other by service name
+    networks:
+      - workshop-net
+
+    # 'depends_on' sets startup order (web starts AFTER cache is started)
+    # Note: does NOT wait for cache to be fully ready — just started
+    depends_on:
+      - cache
+
+    # 'restart' policy for when the container crashes
+    # Options: no | always | on-failure | unless-stopped
+    restart: unless-stopped
+
+  # ── Service 2: Cache (Redis) ───────────────────────────────────────────────
+  cache:
+    image: redis:7-alpine
+
+    container_name: compose_cache
+
+    # Map host port 6379 → container port 6379 (Redis default)
+    # In production you might NOT expose Redis externally — remove this line
+    ports:
+      - "6379:6379"
+
+    networks:
+      - workshop-net
+
+    # Use a named volume for Redis data persistence
+    # Data survives container removal (docker compose down keeps the volume)
+    # To also delete volumes: docker compose down -v
+    volumes:
+      - redis-data:/data
+
+    restart: unless-stopped
+
+    # 'command' overrides the default CMD in the image
+    # --save 60 1 = persist data to disk every 60s if at least 1 key changed
+    # --loglevel warning = reduce log noise
+    command: redis-server --save 60 1 --loglevel warning
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+# Compose creates a default network, but naming it explicitly is clearer.
+# Containers on the same network use the SERVICE NAME as the hostname.
+# e.g. from inside 'web', the cache is reachable at host "cache" port 6379
+networks:
+  workshop-net:
+    driver: bridge      # bridge = containers are isolated from host network
+    name: workshop_network
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+# Named volumes are managed by Docker. Data persists across container restarts.
+volumes:
+  redis-data:
+    name: workshop_redis_data

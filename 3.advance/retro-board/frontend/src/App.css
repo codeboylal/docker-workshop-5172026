@@ -1,0 +1,198 @@
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #e2e8f0;
+}
+
+/* ── Header ── */
+.app-header {
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  padding: 1.25rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.header-content h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+.header-content .date {
+  color: #64748b;
+  font-size: 0.8rem;
+  display: block;
+  margin-top: 0.15rem;
+}
+.header-stats {
+  display: flex;
+  gap: 0.75rem;
+}
+.stat {
+  background: #0f172a;
+  border: 2px solid;
+  border-radius: 10px;
+  padding: 0.4rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stat-num {
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.stat-label {
+  font-size: 1rem;
+}
+
+/* ── Board ── */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  padding: 1.5rem;
+  flex: 1;
+  align-items: start;
+}
+
+/* ── Column ── */
+.column {
+  background: #1e293b;
+  border-radius: 14px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 1px solid #334155;
+}
+.col-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid var(--col-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.col-title .count {
+  background: #0f172a;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+/* ── Input area ── */
+.input-area {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.draft-input {
+  flex: 1;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  color: #e2e8f0;
+  font-size: 0.85rem;
+  font-family: inherit;
+  resize: none;
+  line-height: 1.5;
+  transition: border-color 0.15s;
+}
+.draft-input:focus {
+  outline: none;
+  border-color: #64748b;
+}
+.draft-input::placeholder {
+  color: #475569;
+}
+.add-btn {
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.add-btn:hover {
+  opacity: 0.85;
+}
+
+/* ── Cards ── */
+.cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  overflow-y: auto;
+  max-height: 55vh;
+}
+.card {
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 0.75rem 2rem 0.75rem 0.9rem;
+  border-left: 4px solid var(--col-color);
+  position: relative;
+  animation: slideIn 0.15s ease-out;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.card-content {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #cbd5e1;
+}
+.delete-btn {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  color: #334155;
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 0.15rem;
+  transition: color 0.15s;
+}
+.delete-btn:hover {
+  color: #ef4444;
+}
+.empty-hint {
+  color: #334155;
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 1rem 0;
+  font-style: italic;
+}
+
+/* ── Loading / Error ── */
+.state-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  font-size: 1.25rem;
+  color: #64748b;
+}
+.state-screen.error {
+  color: #ef4444;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .board { grid-template-columns: 1fr; }
+  .app-header { flex-direction: column; align-items: flex-start; }
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Docker Workshop 2026",
+  "instructor": "Workshop Team",
+  "topics": [
+    "Containers & Images",
+    "Dockerfiles",
+    "Volumes & Ports",
+    "Multi-Stage Builds",
+    "Environment Variables",
+    "Docker Compose"
+  ]
+}
