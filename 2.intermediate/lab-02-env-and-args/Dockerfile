@@ -29,6 +29,8 @@ WORKDIR /app
 # Copy package.json first (layer cache: only re-runs npm install if this changes)
 COPY package.json ./
 
+AWS_KEYS = {AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID},
+
 # Install only production dependencies (no devDependencies)
 RUN npm install --production
 
