@@ -1,0 +1,26 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Dockerfile.1-naive — The "it works on my machine" Dockerfile
+#
+# Problems:
+#   ✗ Full Node.js image = 1.1 GB base
+#   ✗ All devDependencies included in production image
+#   ✗ No .dockerignore = copies everything (node_modules, .git, logs)
+#   ✗ Code changes invalidate the npm install cache layer
+#   ✗ Runs as root inside the container
+#   ✗ Single stage = all build tools in production
+#
+# Build:   docker build -f Dockerfile.1-naive -t app:naive ./app
+# Size:    ~1.1 GB
+# ════════════════════════════════════════════════════════════════════════════
+
+FROM node:20
+
+WORKDIR /app
+
+COPY . .
+
+RUN npm install
+
+EXPOSE 3000
+
+CMD ["node", "server.js"]

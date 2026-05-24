@@ -1,0 +1,49 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Dockerfile.5-distroless — Distroless base image (minimal attack surface)
+#
+# What is distroless?
+#   Google's project: images containing ONLY the runtime (Node.js binary + libs)
+#   No shell. No package manager. No coreutils. No /bin/sh. Nothing else.
+#
+# Why does this matter?
+#   - CVE scanners find fewer vulnerabilities (less software = less exposure)
+#   - If an attacker gets code execution: no shell, no curl, no wget, no ls
+#   - Smaller image: ~120 MB vs ~170 MB Alpine
+#   - Passes most security audits that reject shell-based images
+#
+# The trade-off:
+#   - Can't exec into the container for debugging (use a debug variant or sidecar)
+#   - Use node:20-debug variant to get a busybox shell for troubleshooting
+#
+# Build:  DOCKER_BUILDKIT=1 docker build -f Dockerfile.5-distroless -t app:distroless ./app
+# Size:   ~120 MB
+# ════════════════════════════════════════════════════════════════════════════
+
+# syntax=docker/dockerfile:1.7
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN --mount=type=cache,target=/root/.npm,id=node-modules \
+    npm ci --only=production --silent
+
+# ── Final: distroless Node.js ──────────────────────────────────────────────
+# gcr.io/distroless/nodejs20-debian12 contains ONLY what's needed to run Node.js
+# No shell, no package manager, no system utilities.
+FROM gcr.io/distroless/nodejs20-debian12 AS production
+
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY server.js package.json ./
+
+# Distroless images don't have USER — they default to nonroot (uid 65532)
+EXPOSE 3000
+
+# CMD must be array form — no shell to interpret string form
+CMD ["server.js"]
+
+# ── Try to exec into it (you'll fail) ─────────────────────────────────────
+# docker run --rm app:distroless sh     ← OCI runtime exec failed: no such file
+# docker run --rm app:distroless /bin/bash ← same
+#
+# To debug, use the debug variant:
+# FROM gcr.io/distroless/nodejs20-debian12:debug   ← includes busybox shell

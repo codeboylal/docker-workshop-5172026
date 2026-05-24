@@ -1,0 +1,39 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Dockerfile.2-multistage — Basic multi-stage + Alpine + layer ordering
+#
+# Improvements over naive:
+#   ✓ Alpine base (5 MB vs 1.1 GB)
+#   ✓ COPY package.json BEFORE source (npm install cached separately)
+#   ✓ --production flag (no devDeps)
+#   ✓ Non-root user
+#   ✓ Two stages: build tools stay in builder, only output goes to final
+#
+# Build:  docker build -f Dockerfile.2-multistage -t app:multistage ./app
+# Size:   ~170 MB
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── Stage 1: install dependencies ─────────────────────────────────────────
+FROM node:20-alpine AS deps
+WORKDIR /app
+# Copy lockfile + manifest FIRST — changes to source code don't bust this layer
+COPY package.json package-lock.json* ./
+RUN npm ci --only=production --silent
+
+# ── Stage 2: final image ──────────────────────────────────────────────────
+FROM node:20-alpine AS production
+WORKDIR /app
+
+# Create non-root user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Copy only installed modules from builder (no npm, no gyp, no git)
+COPY --from=deps  /app/node_modules ./node_modules
+COPY              server.js .
+COPY              package.json .
+
+USER appuser
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=3s CMD wget -qO- http://localhost:3000/health || exit 1
+
+CMD ["node", "server.js"]

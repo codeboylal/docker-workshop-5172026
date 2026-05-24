@@ -1,0 +1,71 @@
+services:
+
+  # ── 3 app replicas ─────────────────────────────────────────────────────────
+  # Each gets a unique container name so nginx can address them by service name.
+  # All share the same image build — Docker assigns each a unique hostname.
+
+  app_1:
+    build: ./app
+    container_name: lb_app_1
+    restart: unless-stopped
+    environment:
+      APP_VERSION: "1.0"
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  app_2:
+    build: ./app
+    container_name: lb_app_2
+    restart: unless-stopped
+    environment:
+      APP_VERSION: "1.0"
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  app_3:
+    build: ./app
+    container_name: lb_app_3
+    restart: unless-stopped
+    environment:
+      APP_VERSION: "1.0"
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ── nginx load balancer ────────────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: lb_nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - app_net
+    depends_on:
+      app_1:
+        condition: service_healthy
+      app_2:
+        condition: service_healthy
+      app_3:
+        condition: service_healthy
+
+networks:
+  app_net:
+    name: lb_network
+    driver: bridge

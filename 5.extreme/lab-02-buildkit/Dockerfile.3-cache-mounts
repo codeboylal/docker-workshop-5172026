@@ -1,0 +1,37 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Dockerfile.3-cache-mounts — BuildKit cache mounts (FAST rebuilds)
+#
+# The game-changer: --mount=type=cache
+#
+# Normal npm install: re-downloads ALL packages from the internet every time
+# With cache mount:   downloads happen ONCE, cached permanently on the host
+#                     subsequent builds hit the local cache = near-instant
+#
+# This is not stored in the image layer — it's a persistent build-time cache
+# on the Docker host. Survives image rebuilds. Must opt-in with DOCKER_BUILDKIT=1.
+#
+# In a CI/CD pipeline this goes from 2 minutes → 10 seconds.
+#
+# Build:  DOCKER_BUILDKIT=1 docker build -f Dockerfile.3-cache-mounts -t app:cached ./app
+# Size:   ~170 MB (same as multistage — size wasn't the goal here, speed was)
+# ════════════════════════════════════════════════════════════════════════════
+
+# syntax=docker/dockerfile:1.7
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json* ./
+
+# --mount=type=cache: persists /root/.npm across ALL builds of this image
+# The cache key is set to node-modules (shared across builds of this Dockerfile)
+# Change package.json → only new packages are downloaded, rest from cache
+RUN --mount=type=cache,target=/root/.npm,id=node-modules \
+    npm ci --only=production --silent
+
+FROM node:20-alpine AS production
+WORKDIR /app
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+COPY --from=deps /app/node_modules ./node_modules
+COPY server.js package.json ./
+USER appuser
+EXPOSE 3000
+CMD ["node", "server.js"]

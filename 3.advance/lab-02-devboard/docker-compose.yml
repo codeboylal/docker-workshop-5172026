@@ -1,0 +1,191 @@
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║  TASKFLOW — Advanced Docker Compose Stack                                  ║
+# ║                                                                            ║
+# ║  Architecture:                                                             ║
+# ║   Browser → proxy (nginx:80)                                               ║
+# ║              ├── /api/* → Kong (API gateway) → backend (Express:3000)     ║
+# ║              │                                     ├── PostgreSQL          ║
+# ║              │                                     └── Redis (cache)       ║
+# ║              └── /*    → frontend (React/nginx)                            ║
+# ║                                                                            ║
+# ║   Monitor:  Dozzle (port 8888) — live logs for ALL containers             ║
+# ║   Kong admin: port 8001                                                    ║
+# ║                                                                            ║
+# ║  Usage:  cp .env.example .env && docker compose up -d --build             ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+
+services:
+
+  # ── PostgreSQL ─────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: taskflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Redis (cache) ──────────────────────────────────────────────────────────
+  cache:
+    image: redis:7-alpine
+    container_name: taskflow_cache
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ── Backend API ────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: taskflow_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV:    production
+      PORT:        3000
+      DB_HOST:     db
+      DB_PORT:     5432
+      DB_NAME:     ${DB_NAME}
+      DB_USER:     ${DB_USER}
+      DB_PASS:     ${DB_PASS}
+      REDIS_HOST:  cache
+      REDIS_PORT:  6379
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - gateway_net
+
+  # ── Kong API Gateway (DB-less mode) ────────────────────────────────────────
+  kong:
+    image: kong:3.6-ubuntu
+    container_name: taskflow_kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE:             "off"
+      KONG_DECLARATIVE_CONFIG:   /etc/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG:     /dev/stdout
+      KONG_ADMIN_ACCESS_LOG:     /dev/stdout
+      KONG_PROXY_ERROR_LOG:      /dev/stderr
+      KONG_ADMIN_ERROR_LOG:      /dev/stderr
+      KONG_ADMIN_LISTEN:         0.0.0.0:8001
+      KONG_LOG_LEVEL:            notice
+    volumes:
+      - ./kong/kong.yml:/etc/kong/kong.yml:ro
+    ports:
+      - "8001:8001"
+    networks:
+      - gateway_net
+      - frontend_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "kong health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ── Frontend (React SPA) ───────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+    container_name: taskflow_frontend
+    restart: unless-stopped
+    networks:
+      - frontend_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── nginx reverse proxy (single entry point) ───────────────────────────────
+  proxy:
+    image: nginx:alpine
+    container_name: taskflow_proxy
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - frontend_net
+    depends_on:
+      frontend:
+        condition: service_healthy
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Dozzle (container log monitor) ────────────────────────────────────────
+  monitor:
+    image: amir20/dozzle:latest
+    container_name: taskflow_monitor
+    restart: unless-stopped
+    ports:
+      - "8888:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOZZLE_LEVEL: info
+      DOZZLE_FILTER: "name=taskflow"
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# ── Volumes ────────────────────────────────────────────────────────────────
+volumes:
+  pg_data:
+    name: taskflow_pg_data
+
+# ── Networks ───────────────────────────────────────────────────────────────
+# backend_net: db + cache + backend only (DB not reachable from internet)
+# gateway_net: backend + Kong (API gateway layer)
+# frontend_net: Kong + frontend + proxy (public-facing)
+networks:
+  backend_net:
+    name: taskflow_backend
+    driver: bridge
+
+  gateway_net:
+    name: taskflow_gateway
+    driver: bridge
+
+  frontend_net:
+    name: taskflow_frontend
+    driver: bridge

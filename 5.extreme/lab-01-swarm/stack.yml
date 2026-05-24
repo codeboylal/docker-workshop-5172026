@@ -1,0 +1,78 @@
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║  DOCKER SWARM STACK — swarm-demo                                             ║
+# ║                                                                              ║
+# ║  Deploy with:                                                                ║
+# ║    docker stack deploy -c stack.yml swarm-demo                               ║
+# ║                                                                              ║
+# ║  This is NOT docker-compose — it's a Swarm stack.                            ║
+# ║  Key differences:                                                            ║
+# ║    - `deploy:` block controls Swarm orchestration                            ║
+# ║    - `secrets:` are encrypted at rest, never in env vars                     ║
+# ║    - Rolling updates built-in (no downtime)                                  ║
+# ║    - Self-healing: dead containers restart on any available node             ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+
+version: "3.9"
+
+services:
+
+  # ── App: 3 replicas, rolling updates ──────────────────────────────────────
+  app:
+    image: swarm-demo-app:latest
+    ports:
+      - target:    3000
+        published: 8090
+        protocol:  tcp
+        mode:      ingress          # Swarm routing mesh — any node answers on :8090
+    environment:
+      APP_VERSION: "1.0"
+      APP_COLOR:   "#7c6fff"
+    secrets:
+      - api_key
+    networks:
+      - app_overlay
+    deploy:
+      replicas: 3
+      restart_policy:
+        condition:    on-failure
+        delay:        5s
+        max_attempts: 3
+        window:       120s
+      update_config:
+        parallelism:  1               # Update 1 replica at a time
+        delay:        10s             # Wait 10s between each replica update
+        failure_action: rollback      # Automatically rollback on failure
+        monitor:      30s             # How long to watch each updated replica
+        max_failure_ratio: 0.1        # Fail if >10% of replicas fail during update
+        order:        start-first     # Start new container BEFORE stopping old (zero downtime!)
+      rollback_config:
+        parallelism:  1
+        delay:        5s
+        order:        stop-first
+      resources:
+        limits:
+          cpus:   "0.5"
+          memory: 128M
+        reservations:
+          cpus:   "0.1"
+          memory: 64M
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 10s
+      timeout:  5s
+      retries:  3
+      start_period: 15s
+
+# ── Secrets ────────────────────────────────────────────────────────────────
+# Secrets are encrypted in the Swarm raft log and mounted as files in /run/secrets/
+# The app reads them as files — never as env vars. Much more secure.
+secrets:
+  api_key:
+    external: true   # Created with: echo "s3cr3t-k3y-abc123" | docker secret create api_key -
+
+# ── Overlay network ────────────────────────────────────────────────────────
+# Overlay networks span multiple Swarm nodes (on a single node, it's still overlay)
+networks:
+  app_overlay:
+    driver: overlay
+    attachable: true    # Allows non-service containers to attach (useful for debugging)

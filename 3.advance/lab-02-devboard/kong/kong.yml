@@ -1,0 +1,62 @@
+# Kong DB-less declarative configuration
+# Kong receives /api/* from nginx and routes to the backend service.
+# Route strips the /api prefix so the backend sees /tasks, /health, /stats.
+
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: taskflow-backend
+    url: http://backend:3000
+    connect_timeout: 5000
+    read_timeout: 10000
+    write_timeout: 10000
+
+    routes:
+      - name: api-route
+        paths:
+          - /api
+        strip_path: true
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+plugins:
+  # ── Rate limiting ───────────────────────────────────────────────────────
+  # Limits each client IP to 60 requests/minute.
+  # Adds headers: RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset
+  - name: rate-limiting
+    config:
+      minute: 60
+      hour: 1000
+      policy: local
+      hide_client_headers: false
+
+  # ── CORS ────────────────────────────────────────────────────────────────
+  - name: cors
+    config:
+      origins:
+        - "*"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Content-Type
+        - Authorization
+      max_age: 3600
+      credentials: false
+
+  # ── Request ID ──────────────────────────────────────────────────────────
+  # Adds X-Kong-Request-ID header to every response for tracing
+  - name: correlation-id
+    config:
+      header_name: X-Kong-Request-ID
+      generator: uuid
+      echo_downstream: true

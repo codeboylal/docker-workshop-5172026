@@ -1,0 +1,72 @@
+# ════════════════════════════════════════════════════════════════════════════
+# Dockerfile.6-multiarch — Build for multiple CPU architectures
+#
+# Use case: build from an x86_64 laptop, run on:
+#   - Raspberry Pi 4 (linux/arm64)
+#   - AWS Graviton (linux/arm64)
+#   - Apple Silicon (linux/arm64 via Rosetta OR native)
+#   - Old servers (linux/amd64)
+#
+# BuildKit uses QEMU emulation to cross-compile.
+# The result is a MULTI-ARCH IMAGE — Docker automatically pulls the right
+# variant for the current platform.
+#
+# Build (both platforms at once, push to a registry):
+#   docker buildx create --use --name multiarch-builder
+#   docker buildx build \
+#     --platform linux/amd64,linux/arm64 \
+#     --file Dockerfile.6-multiarch \
+#     --tag yourdockerhubuser/app:latest \
+#     --push \
+#     ./app
+#
+# Build for just the current platform (no push needed):
+#   docker buildx build \
+#     --platform linux/amd64 \
+#     --file Dockerfile.6-multiarch \
+#     --load \
+#     -t app:multiarch \
+#     ./app
+#
+# ════════════════════════════════════════════════════════════════════════════
+
+# syntax=docker/dockerfile:1.7
+
+# BUILDPLATFORM: the machine DOING the build (e.g., linux/amd64)
+# TARGETPLATFORM: the machine that will RUN the image (e.g., linux/arm64)
+# These are set automatically by docker buildx.
+
+FROM --platform=$BUILDPLATFORM node:20-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN --mount=type=cache,target=/root/.npm,id=node-modules-${BUILDPLATFORM} \
+    npm ci --only=production --silent
+
+# The final stage runs on TARGETPLATFORM (the destination architecture)
+FROM --platform=$TARGETPLATFORM node:20-alpine AS production
+
+# ARG must be re-declared after FROM to be visible in the stage
+ARG TARGETPLATFORM
+ARG BUILDPLATFORM
+
+WORKDIR /app
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY server.js package.json ./
+
+# Embed build metadata (visible via docker inspect)
+LABEL org.opencontainers.image.source="https://github.com/example/app"
+LABEL build.platform="${BUILDPLATFORM}"
+LABEL target.platform="${TARGETPLATFORM}"
+
+USER appuser
+EXPOSE 3000
+CMD ["node", "server.js"]
+
+# ── Verify multi-arch manifest ─────────────────────────────────────────────
+# After pushing:
+#   docker buildx imagetools inspect yourdockerhubuser/app:latest
+# You'll see separate digests for each platform:
+#   linux/amd64  sha256:abc123...
+#   linux/arm64  sha256:def456...
